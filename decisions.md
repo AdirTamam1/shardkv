@@ -102,3 +102,26 @@ allocation across all shards.
 already does, and no more.
 **Cost**: n times the memory reserved up front, and a block freed on one shard
 cannot be reused by another.
+
+## Blocking IO with a thread pool, not epoll
+
+**Context**: the server exists to generate load against the store, not to be
+the interesting part of the project.
+**Options**: thread per connection; a fixed thread pool with blocking IO;
+epoll with a single event loop.
+**Chose**: a fixed pool. Thread per connection collapses at a few thousand
+connections; epoll is the right answer for a real server but moves the
+difficulty into the IO layer, which is not what this project is measuring.
+**Cost**: throughput saturates on syscalls and context switches well before
+the shards do. Step 5 measures the store in-process and through the socket
+separately, so a number is never ambiguous about which it describes.
+
+## The accept loop is woken by closing its own socket
+
+**Context**: accept() blocks, so a shutdown flag alone never gets read and
+stop() hangs forever.
+**Options**: a self-pipe; a non-blocking socket with a poll timeout; closing
+the listening socket.
+**Chose**: close the socket. accept() fails, the loop exits, stop() returns.
+**Cost**: the loop cannot distinguish "we are shutting down" from a genuine
+accept error, so it treats both as a reason to stop.
