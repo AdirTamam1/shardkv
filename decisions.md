@@ -125,3 +125,17 @@ the listening socket.
 **Chose**: close the socket. accept() fails, the loop exits, stop() returns.
 **Cost**: the loop cannot distinguish "we are shutting down" from a genuine
 accept error, so it treats both as a reason to stop.
+
+## The socket benchmark measures the client, not the server
+
+**Context**: the Python load generator reports ~9,000 ops/sec with p50 827us,
+against 5.7M ops/sec for the same store measured in-process.
+**Why the gap**: the client is synchronous - send one request, wait for the
+reply, send the next - so throughput is bounded by round-trip latency, not by
+the server. 827us per request across 8 connections works out to ~9,700 ops/sec,
+which is what was measured. Python's GIL serializes the per-request work on top
+of that.
+**What this number is**: the rate this client can generate load, not the rate
+the server can serve. Reporting it as server throughput would be false.
+**What would measure the server**: a compiled load generator, or pipelining
+many requests per connection instead of request-response.

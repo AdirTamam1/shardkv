@@ -46,7 +46,7 @@ private:
     std::uint16_t port_;
     const std::size_t thread_count_;
 
-    int listen_fd_ = -1;
+    std::atomic<int> listen_fd_{-1};
 
     std::atomic<bool> running_{false};
 
