@@ -88,12 +88,24 @@ TEST(StoreTest, KeysSpreadAcrossShards) {
 
     ASSERT_EQ(s.size(), static_cast<std::size_t>(kKeys));
 
-    const std::size_t fair = kKeys / Store::kShards;
+    const std::size_t fair = kKeys / s.shard_count();
     std::size_t largest = 0;
-    for (std::size_t i = 0; i < Store::kShards; ++i) {
+    for (std::size_t i = 0; i < s.shard_count(); ++i) {
         largest = std::max(largest, s.shard_size(i));
     }
 
     EXPECT_LT(largest, fair * 2)
         << "largest shard holds " << largest << ", fair share is " << fair;
+}
+
+// The single-mutex baseline: one shard is exactly the step 1 design.
+// It must stay correct, since every sharding measurement is taken against it.
+TEST(StoreTest, SingleShardBaselineBehavesIdentically) {
+    Store s(1);
+
+    EXPECT_EQ(s.shard_count(), 1u);
+    s.put("k", "v");
+    EXPECT_EQ(*s.get("k"), "v");
+    EXPECT_TRUE(s.erase("k"));
+    EXPECT_EQ(s.size(), 0u);
 }

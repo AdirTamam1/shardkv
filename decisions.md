@@ -32,3 +32,28 @@ counter; accept an approximate value.
 number that was never true at any single instant.
 **Cost**: callers cannot rely on `size()` for exact accounting. Locking all
 shards would stall the whole store for one query, which is worse.
+
+
+## Shard count is a runtime parameter, not a compile-time constant
+
+**Context**: the single-mutex baseline must stay in the tree, and benchmarks
+need to sweep shard counts to answer "why 16 and not 8".
+**Options**: `constexpr` count with a second build configuration; a template
+parameter; a runtime constructor argument.
+**Chose**: a constructor argument, defaulting to 16. `Store(1)` is exactly the
+step 1 single-mutex design, so both locking strategies are measured in one run.
+**Cost**: `std::array` became `std::vector<std::unique_ptr<Shard>>`, so shards
+are heap-allocated and reached through a pointer indirection. `% n` with a
+runtime `n` is also slower than `% 16` with a constant, which the compiler can
+turn into a bit mask. Both costs are measured in step 5.
+
+## Shards are held by `unique_ptr`
+
+**Context**: `Shard` contains a `std::mutex`, which is neither copyable nor
+movable, so `std::vector<Shard>` does not compile - growing a vector relocates
+its elements.
+**Options**: `std::array` with a compile-time count; `std::deque<Shard>`, which
+does not relocate; `std::vector<std::unique_ptr<Shard>>`.
+**Chose**: `unique_ptr`. The vector moves pointers, the shards stay put.
+**Cost**: one extra indirection per operation, and shards are scattered in
+memory rather than contiguous.
