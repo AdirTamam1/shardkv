@@ -13,3 +13,4 @@ target_link_libraries(kvstore PUBLIC Threads::Threads)
 
 enable_testing()
 add_subdirectory(tests)
+add_subdirectory(bench)
