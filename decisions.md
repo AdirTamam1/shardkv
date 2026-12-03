@@ -57,3 +57,24 @@ does not relocate; `std::vector<std::unique_ptr<Shard>>`.
 **Chose**: `unique_ptr`. The vector moves pointers, the shards stay put.
 **Cost**: one extra indirection per operation, and shards are scattered in
 memory rather than contiguous.
+
+## Pool returns nullptr when exhausted rather than growing
+
+**Context**: a fixed-size block allocator can either grow or refuse.
+**Options**: allocate a second slab; throw; return nullptr.
+**Chose**: return nullptr. Growth means a second slab, which breaks the single
+contiguous range that makes block addresses trivial to compute, and forces
+deallocate to work out which slab a block came from. Growth policy is a
+different component, deliberately out of scope.
+**Cost**: callers must handle exhaustion and fall back to the normal path.
+
+## deallocate does not validate its argument
+
+**Context**: a double free, or a pointer from elsewhere, corrupts the free list
+silently - the block appears twice and two callers receive it.
+**Options**: check the pointer lies within the slab and is block-aligned; keep
+a bitmap of allocated blocks; validate nothing.
+**Chose**: validate nothing. Both checks cost time on the hot path that the
+pool exists to make fast.
+**Cost**: misuse is undefined behaviour rather than a clear error. ASan in
+step 6 is what catches it, not the allocator itself.
