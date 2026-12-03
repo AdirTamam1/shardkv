@@ -75,3 +75,25 @@ TEST(StoreTest, ConcurrentPutsFromManyThreads) {
 
     EXPECT_EQ(s.size(), static_cast<std::size_t>(kThreads * kPerThread));
 }
+
+// Distribution check: hashing must spread keys roughly evenly, or sharding
+// buys nothing. Asserts no shard holds more than twice its fair share.
+TEST(StoreTest, KeysSpreadAcrossShards) {
+    Store s;
+    constexpr int kKeys = 100000;
+
+    for (int i = 0; i < kKeys; ++i) {
+        s.put("key:" + std::to_string(i), "v");
+    }
+
+    ASSERT_EQ(s.size(), static_cast<std::size_t>(kKeys));
+
+    const std::size_t fair = kKeys / Store::kShards;
+    std::size_t largest = 0;
+    for (std::size_t i = 0; i < Store::kShards; ++i) {
+        largest = std::max(largest, s.shard_size(i));
+    }
+
+    EXPECT_LT(largest, fair * 2)
+        << "largest shard holds " << largest << ", fair share is " << fair;
+}

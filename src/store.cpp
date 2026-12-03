@@ -1,29 +1,35 @@
 #include "kvstore/store.hpp"
 
+#include <functional>
+
 namespace kv {
 
+std::size_t Store::index(const std::string& key) const {
+    return std::hash<std::string>{}(key) % kShards;
+}
+
+std::size_t Store::shard_size(std::size_t i) const {
+    return shards_[i].size();
+}
+
 void Store::put(const std::string& key, const std::string& value) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    map_[key] = value;
+    shards_[index(key)].put(key, value);
 }
 
 std::optional<std::string> Store::get(const std::string& key) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    auto it = map_.find(key);
-    if (it == map_.end()) {
-        return std::nullopt;
-    }
-    return it->second;
+    return shards_[index(key)].get(key);
 }
 
 bool Store::erase(const std::string& key) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return map_.erase(key) > 0;
+    return shards_[index(key)].erase(key);
 }
 
 std::size_t Store::size() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return map_.size();
+    std::size_t total = 0;
+    for (const auto& shard : shards_) {
+        total += shard.size();
+    }
+    return total;
 }
 
 }  // namespace kv

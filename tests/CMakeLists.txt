@@ -11,3 +11,6 @@ target_link_libraries(store_test PRIVATE kvstore GTest::gtest_main)
 
 include(GoogleTest)
 gtest_discover_tests(store_test)
+add_executable(shard_test shard_test.cpp)
+target_link_libraries(shard_test PRIVATE kvstore GTest::gtest_main)
+gtest_discover_tests(shard_test)
