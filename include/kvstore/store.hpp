@@ -1,5 +1,6 @@
 #pragma once
 
+#include "kvstore/pool.hpp"
 #include "kvstore/shard.hpp"
 
 #include <cstddef>
@@ -14,13 +15,18 @@ namespace kv {
 // locking lives inside the shards, so two operations on keys that land on
 // different shards never meet.
 //
-// Shard count is a runtime parameter so benchmarks can sweep it. n == 1 is
-// the single-mutex baseline every sharding claim is measured against.
+// Both knobs exist so the baseline stays in the tree: shard_count == 1 is the
+// single-mutex design from step 1, and use_pool == false is new/delete.
 class Store {
 public:
     static constexpr std::size_t kDefaultShards = 16;
+    static constexpr std::size_t kDefaultBlockSize = 256;
+    static constexpr std::size_t kDefaultBlocksPerShard = 4096;
 
-    explicit Store(std::size_t shard_count = kDefaultShards);
+    explicit Store(std::size_t shard_count = kDefaultShards,
+                   bool use_pool = false,
+                   std::size_t block_size = kDefaultBlockSize,
+                   std::size_t blocks_per_shard = kDefaultBlocksPerShard);
 
     Store(const Store&) = delete;
     Store& operator=(const Store&) = delete;
@@ -34,12 +40,18 @@ public:
     std::size_t size() const;
 
     std::size_t shard_count() const { return shards_.size(); }
-
-    // For tests and benchmarks: how many keys landed on one shard.
     std::size_t shard_size(std::size_t i) const;
+
+    // How many values took the pool path, summed across shards. A benchmark
+    // that shows no difference should check this is not zero.
+    std::size_t pooled_count() const;
 
 private:
     std::size_t index(const std::string& key) const;
+
+    // One pool per shard, so allocation contends no more than the shard does.
+    // Empty when use_pool is false.
+    std::vector<std::unique_ptr<Pool>> pools_;
 
     // Shard is neither copyable nor movable, so the vector holds pointers.
     std::vector<std::unique_ptr<Shard>> shards_;

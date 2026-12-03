@@ -78,3 +78,27 @@ a bitmap of allocated blocks; validate nothing.
 pool exists to make fast.
 **Cost**: misuse is undefined behaviour rather than a clear error. ASan in
 step 6 is what catches it, not the allocator itself.
+
+## Values live in pool blocks; oversized values fall back to std::string
+
+**Context**: the pool is pointless unless the store actually allocates
+through it, and values have no fixed upper size.
+**Options**: pool only; an STL-conforming allocator given to std::string;
+pool with a std::string fallback.
+**Chose**: pool with fallback. A value that fits a block is copied into one;
+anything larger, or any value when the pool is dry, takes the string path.
+An STL allocator would be more elegant but buries the allocator in template
+machinery where it cannot be measured on its own.
+**Cost**: each entry carries both a block pointer and a std::string, so an
+entry is larger than it needs to be. Two code paths must stay in agreement,
+which is what the pooled-vs-unpooled equivalence test exists to check.
+
+## One pool per shard, not one shared pool
+
+**Context**: a pool has its own mutex, so a shared pool would serialize every
+allocation across all shards.
+**Options**: one global pool; one pool per shard; thread-local pools.
+**Chose**: one per shard. Allocation contends exactly as much as the shard
+already does, and no more.
+**Cost**: n times the memory reserved up front, and a block freed on one shard
+cannot be reused by another.
