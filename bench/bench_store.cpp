@@ -143,22 +143,22 @@ int main() {
 
     header("sharded locking vs single mutex (8 threads)");
     row("1 shard (one mutex)", measure(1, false, 8));
-    row("64 shards", measure(64, false, 8));
+    row("512 shards", measure(512, false, 8));
 
-    header("pool vs new/delete (64 shards, 8 threads)");
-    row("new/delete", measure(64, false, 8));
-    // 1.6M keys over 64 shards is 25k per shard; 40k leaves headroom so the
-    // pool never falls back and the comparison measures the pool itself.
-    row("pool (40k blocks/shard)", measure(64, true, 8, kTotalOps, 40000));
-    row("pool (4k blocks/shard)", measure(64, true, 8, kTotalOps, 4096));
+    // 1.6M keys over 512 shards is ~3.1k per shard, so 4k blocks leaves the
+    // pool with headroom and nothing falls back to the string path.
+    header("pool vs new/delete (512 shards, 8 threads)");
+    row("new/delete", measure(512, false, 8));
+    row("pool (4k blocks/shard)", measure(512, true, 8, kTotalOps, 4000));
+    row("pool (1k blocks/shard)", measure(512, true, 8, kTotalOps, 1000));
 
-        header("thread scaling (512 shards, fixed total work)");
+    header("thread scaling (512 shards, fixed total work)");
     for (int t : {1, 2, 4, 8}) {
         char label[64];
         std::snprintf(label, sizeof(label), "%d thread%s", t, t == 1 ? "" : "s");
         row(label, measure(512, false, t));
     }
-    
+
     header("shard count sweep (8 threads)");
     for (std::size_t n : {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048}) {
         char label[64];
