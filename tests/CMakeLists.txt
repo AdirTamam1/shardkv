@@ -23,3 +23,7 @@ gtest_discover_tests(protocol_test)
 add_executable(server_test server_test.cpp)
 target_link_libraries(server_test PRIVATE kvstore GTest::gtest_main)
 gtest_discover_tests(server_test)
+add_executable(stress_test stress_test.cpp)
+target_link_libraries(stress_test PRIVATE kvstore GTest::gtest_main)
+# Labelled so the default run stays fast: ctest -L stress to run these.
+gtest_discover_tests(stress_test PROPERTIES LABELS stress)

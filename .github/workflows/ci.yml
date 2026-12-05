@@ -33,3 +33,6 @@ jobs:
           else
             ctest --preset ${{ matrix.preset }}
           fi
+      - name: Stress tests
+        if: matrix.preset == 'tsan' || matrix.preset == 'asan'
+        run: ctest --preset ${{ matrix.preset }} -L stress --output-on-failure   

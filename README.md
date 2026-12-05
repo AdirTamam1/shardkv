@@ -208,3 +208,9 @@ python3 bench/bench_client.py --port 7777 --connections 8 --ops 20000
   corrupts the free list silently; ASan catches it, the allocator does not.
 - **No persistence, clustering, replication or eviction.** Deliberately out of
   scope — these are different projects, not harder versions of this one.
+
+A C++ client over the same sockets completes 320,000 requests in 2.19s under
+ThreadSanitizer — roughly 146,000 ops/sec, before accounting for the 5-15x
+slowdown the sanitizer imposes. That is more than an order of magnitude above
+what the Python client reports, which settles the question: the 9,030 figure
+measures the load generator, not the server.

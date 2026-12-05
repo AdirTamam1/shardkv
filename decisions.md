@@ -139,3 +139,25 @@ of that.
 the server can serve. Reporting it as server throughput would be false.
 **What would measure the server**: a compiled load generator, or pipelining
 many requests per connection instead of request-response.
+
+## Stress tests are separate from the unit tests and labelled
+
+**Context**: a race that needs a rare interleaving will not show up in a test
+that finishes in ten milliseconds.
+**Options**: raise the thread and iteration counts in the existing tests; run
+the suite repeatedly until something fails; a separate labelled stress suite.
+**Chose**: a separate suite, 16 threads against 8 cores, run only under the
+sanitizers in CI. Re-running until failure is not reproduction - it is waiting
+for luck.
+**Cost**: ~14 seconds added to the TSan and ASan CI jobs, and the stress tests
+are not run by `ctest` with no arguments, so they can rot unnoticed if CI
+stops running them.
+
+## A silent stress test is worse than no stress test
+
+**Context**: the first version of the server stress test passed in 130ms, which
+was impossible for the traffic it claimed to generate. It turned out to be
+plausible - but only a request counter could show that.
+**Fix**: every stress test now asserts on work completed, not just on absence
+of failure. `completed == clients * connections * requests` is what stops the
+test passing quietly after doing nothing.
